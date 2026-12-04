@@ -10,6 +10,7 @@ $entityMessages = fn (string $entity): array => [
 ];
 
 return [
+    'notification_not_authorized' => 'Vous ne pouvez consulter ou modifier que vos propres notifications.',
     'premium' => [
         'id_card_checked' => 'Statut de la pièce d’identité récupéré avec succès.',
         'status_checked' => 'Statut Premium récupéré avec succès.',

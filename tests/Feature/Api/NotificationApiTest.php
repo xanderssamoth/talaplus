@@ -202,6 +202,62 @@ class NotificationApiTest extends TestCase
             ->assertJsonPath('count', 1);
     }
 
+    public function test_legacy_user_notifications_endpoint_supports_expo_query_parameters(): void
+    {
+        [$sender, $recipient] = $this->users();
+        $unread = AdminNotification::create([
+            'type' => 'unread',
+            'from_user_id' => $sender->id,
+            'to_user_id' => $recipient->id,
+            'is_read' => false,
+        ]);
+        AdminNotification::create([
+            'type' => 'read',
+            'from_user_id' => $sender->id,
+            'to_user_id' => $recipient->id,
+            'is_read' => true,
+        ]);
+
+        Sanctum::actingAs($recipient);
+
+        $response = $this->getJson("/api/v1/notification/user-notifications?to_user_id={$recipient->id}&user_id={$recipient->id}&unread=1");
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $unread->id);
+    }
+
+    public function test_user_cannot_access_another_users_notifications(): void
+    {
+        [$sender, $recipient, $otherUser] = $this->users();
+        $notification = AdminNotification::create([
+            'type' => 'private',
+            'from_user_id' => $sender->id,
+            'to_user_id' => $recipient->id,
+        ]);
+
+        Sanctum::actingAs($otherUser);
+
+        $this->getJson("/api/v1/notification/user/{$recipient->id}")
+            ->assertForbidden()
+            ->assertJsonPath('success', false);
+
+        $this->patchJson("/api/v1/notification/{$notification->id}/read")
+            ->assertForbidden()
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_notification_resource_route_rejects_non_numeric_identifiers(): void
+    {
+        [, $recipient] = $this->users();
+
+        Sanctum::actingAs($recipient);
+
+        $this->getJson('/api/v1/notification/user-notifications-invalid')
+            ->assertNotFound();
+    }
+
     public function test_mark_as_read_marks_one_notification_as_read(): void
     {
         [$sender, $recipient] = $this->users();

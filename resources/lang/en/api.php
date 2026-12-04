@@ -10,6 +10,7 @@ $entityMessages = fn (string $entity): array => [
 ];
 
 return [
+    'notification_not_authorized' => 'You can only view or modify your own notifications.',
     'premium' => [
         'id_card_checked' => 'Identity card status retrieved successfully.',
         'status_checked' => 'Premium status retrieved successfully.',

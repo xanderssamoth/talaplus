@@ -139,10 +139,11 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('category/for-type/{forType}', [CategoryController::class, 'findByForType']);
         Route::get('hashtag/{hashtag}/entities', [HashtagController::class, 'entities']);
-        Route::get('notification/user/{user}', [NotificationController::class, 'userNotifications']);
-        Route::get('notification/user/{user}/unread', [NotificationController::class, 'unreadUserNotifications']);
-        Route::patch('notification/{notification}/read', [NotificationController::class, 'markAsRead']);
-        Route::patch('notification/user/{user}/read', [NotificationController::class, 'markAllAsRead']);
+        Route::get('notification/user-notifications', [NotificationController::class, 'legacyUserNotifications']);
+        Route::get('notification/user/{user}', [NotificationController::class, 'userNotifications'])->whereNumber('user');
+        Route::get('notification/user/{user}/unread', [NotificationController::class, 'unreadUserNotifications'])->whereNumber('user');
+        Route::patch('notification/{notification}/read', [NotificationController::class, 'markAsRead'])->whereNumber('notification');
+        Route::patch('notification/user/{user}/read', [NotificationController::class, 'markAllAsRead'])->whereNumber('user');
         Route::get('subscription/is-follower', [SubscriptionController::class, 'isFollower']);
         Route::delete('subscription/unfollow', [SubscriptionController::class, 'unfollow']);
         Route::get('subscription/user/{userId}/subscriptions', [SubscriptionController::class, 'userSubscriptions'])->whereNumber('userId');
@@ -165,7 +166,7 @@ Route::prefix('v1')->group(function (): void {
         Route::apiResource('ai-message-file', AiMessageFileController::class);
         Route::apiResource('ai-tool-call', AiToolCallController::class);
         Route::apiResource('file', FileController::class);
-        Route::apiResource('notification', NotificationController::class);
+        Route::apiResource('notification', NotificationController::class)->whereNumber('notification');
         Route::apiResource('promo-code', PromoCodeController::class);
         Route::apiResource('about-subject', AboutSubjectController::class);
         Route::apiResource('about-title', AboutTitleController::class);
