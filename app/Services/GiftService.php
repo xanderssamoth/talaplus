@@ -21,7 +21,8 @@ class GiftService
         return Pricing::query()
             ->where('reason', 'gift_sent')
             ->whereNotNull('pricing_cost')
-            ->where('pricing_cost', '>', 0)
+            ->whereNotNull('coins_amount')
+            ->where('coins_amount', '>', 0)
             ->with('descriptions')
             ->orderBy('pricing_cost')
             ->get();
@@ -51,13 +52,13 @@ class GiftService
             throw new InvalidArgumentException(__('api.gift.self_not_allowed'));
         }
 
-        $giftCost = (int) $pricing->pricing_cost;
+        $giftCoinsAmount = (int) $pricing->coins_amount;
 
-        if ($giftCost <= 0) {
+        if ($giftCoinsAmount <= 0) {
             throw new InvalidArgumentException(__('api.gift.coin_price_invalid'));
         }
 
-        $totalCoins = $giftCost * $quantity;
+        $totalCoins = $giftCoinsAmount * $quantity;
 
         return DB::transaction(function () use ($sender, $receiver, $media, $pricing, $quantity, $totalCoins): GiftTransaction {
             $lastCoinPurchase = Payment::query()
