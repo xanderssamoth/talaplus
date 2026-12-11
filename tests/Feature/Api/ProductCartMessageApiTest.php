@@ -900,12 +900,47 @@ class ProductCartMessageApiTest extends TestCase
         $this->assertSame(0, CustomerOrder::query()->count());
     }
 
+    public function test_message_attachments_accept_individual_metadata(): void
+    {
+        Storage::fake('s3');
+        $sender = User::create(['email' => 'attachments@example.com', 'password' => 'password']);
+        Sanctum::actingAs($sender);
+
+        $response = $this->post('/api/v1/message', [
+            'user_id' => $sender->id,
+            'files' => [
+                ['file' => UploadedFile::fake()->create('book.pdf', 10, 'application/pdf'), 'file_type' => 'document', 'file_description' => 'Book'],
+                ['file' => UploadedFile::fake()->image('photo.jpg'), 'file_type' => 'photo', 'file_description' => 'Photo'],
+                UploadedFile::fake()->create('legacy.pdf', 10, 'application/pdf'),
+            ],
+        ], ['Accept' => 'application/json']);
+
+        $response->assertOk()
+            ->assertJsonPath('data.files.0.file_type', 'document')
+            ->assertJsonPath('data.files.0.file_description', 'Book')
+            ->assertJsonPath('data.files.1.file_type', 'photo')
+            ->assertJsonPath('data.files.1.file_description', 'Photo')
+            ->assertJsonPath('data.files.2.file_name', 'legacy.pdf')
+            ->assertJsonPath('data.files.2.file_type', 'document');
+    }
+
+    public function test_message_attachment_rejects_invalid_metadata_or_missing_file(): void
+    {
+        $sender = User::create(['email' => 'attachments@example.com', 'password' => 'password']);
+        Sanctum::actingAs($sender);
+
+        $this->postJson('/api/v1/message', [
+            'files' => [['file_type' => 'invalid', 'file_description' => ['invalid']]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['files.0.file', 'files.0.file_type', 'files.0.file_description']);
+    }
+
     public function test_message_search_and_conversation_endpoints(): void
     {
         Storage::fake('s3');
 
         $sender = User::create(['firstname' => 'Sender', 'email' => 'sender@example.com', 'password' => 'password']);
         $receiver = User::create(['firstname' => 'Receiver', 'email' => 'receiver@example.com', 'password' => 'password']);
+        Sanctum::actingAs($sender);
         Message::create(['message_content' => 'Hello there', 'user_id' => $sender->id, 'addressee_user_id' => $receiver->id]);
         Message::create(['message_content' => 'Hi back', 'user_id' => $receiver->id, 'addressee_user_id' => $sender->id]);
 

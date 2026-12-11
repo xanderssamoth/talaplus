@@ -9,6 +9,7 @@ use App\Models\Group;
 use App\Models\Message;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 final class MessageController extends ApiResourceController
@@ -19,26 +20,56 @@ final class MessageController extends ApiResourceController
 
     public function store(Request $request): JsonResponse
     {
-        $request->validate([
-            'files' => ['nullable', 'array'],
-            'files.*' => ['file', 'max:10240'],
-            'file_type' => ['nullable', 'string'],
+        $rules = [
+            'files' => ['nullable', 'array', 'list'],
+            'file_type' => ['nullable', 'in:video,photo,audio,document,id_card,ad,qr_code'],
             'file_description' => ['nullable', 'string'],
-        ]);
+        ];
+
+        foreach ((array) ($request->all()['files'] ?? []) as $index => $attachment) {
+            if (! is_int($index)) {
+                continue;
+            }
+
+            $key = "files.{$index}";
+            if (is_array($attachment)) {
+                $rules[$key] = ['array'];
+                $rules["{$key}.file"] = ['required', 'file', 'max:10240'];
+                $rules["{$key}.file_type"] = ['nullable', 'in:video,photo,audio,document,id_card,ad,qr_code'];
+                $rules["{$key}.file_description"] = ['nullable', 'string'];
+            } else {
+                $rules[$key] = ['required', 'file', 'max:10240'];
+            }
+        }
+
+        $request->validate($rules);
 
         $message = Message::create($this->payload($request));
 
-        collect($request->file('files', []))->each(function ($uploadedFile) use ($request, $message): void {
+        /** @var array<int, UploadedFile|array{file: UploadedFile}> $attachments */
+        $attachments = $request->file('files', []);
+
+        foreach ($attachments as $index => $attachment) {
+            if (is_array($attachment)) {
+                $uploadedFile = $attachment['file'];
+                $fileType = $request->input("files.{$index}.file_type");
+                $description = $request->input("files.{$index}.file_description");
+            } else {
+                $uploadedFile = $attachment;
+                $fileType = $request->input('file_type');
+                $description = $request->input('file_description');
+            }
+
             File::create([
                 'file_name' => $uploadedFile->getClientOriginalName(),
                 'file_url' => Storage::disk('s3')->url($uploadedFile->store('messages/files', 's3')),
-                'file_description' => $request->input('file_description'),
-                'file_type' => $request->input('file_type', $this->fileTypeFromMime((string) $uploadedFile->getMimeType())),
+                'file_description' => $description,
+                'file_type' => $fileType ?? $this->fileTypeFromMime((string) $uploadedFile->getMimeType()),
                 'user_id' => $message->user_id,
                 'message_id' => $message->id,
                 ...File::metadataFromUploadedFile($uploadedFile),
             ]);
-        });
+        }
 
         return $this->handleResponse(MessageResource::make($message->refresh()->load(['files', 'user', 'addresseeUser', 'addresseeGroup'])), $this->apiMessage('created'));
     }

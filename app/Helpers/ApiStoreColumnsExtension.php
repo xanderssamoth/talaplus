@@ -76,7 +76,14 @@ final class ApiStoreColumnsExtension extends OperationExtension
             }
         }
 
-        if ($documentsFileUploads && ! $type->hasProperty('files')) {
+        if ($documentsFileUploads && $table === 'messages') {
+            $attachment = new ObjectType;
+            $attachment->addProperty('file', (new StringType)->format('binary'));
+            $attachment->addProperty('file_type', (new StringType)->enum(['video', 'photo', 'audio', 'document', 'id_card', 'ad', 'qr_code'])->nullable(true));
+            $attachment->addProperty('file_description', (new StringType)->nullable(true));
+            $attachment->setRequired(['file']);
+            $type->addProperty('files', (new ArrayType)->setItems($attachment));
+        } elseif ($documentsFileUploads && ! $type->hasProperty('files')) {
             $type->addProperty('files', (new ArrayType)
                 ->setItems((new StringType)->format('binary'))
                 ->setDescription('Fichiers a envoyer avec la requete multipart/form-data.'));

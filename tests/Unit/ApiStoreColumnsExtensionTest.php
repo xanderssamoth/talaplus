@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Helpers\ApiStoreColumnsExtension;
 use App\Http\Controllers\Api\ApiResourceController;
 use App\Http\Controllers\Api\ChildInvitationController;
+use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\UserController;
 use Dedoc\Scramble\Support\Generator\Operation;
@@ -19,6 +20,20 @@ use Tests\TestCase;
 
 class ApiStoreColumnsExtensionTest extends TestCase
 {
+    public function test_it_documents_message_attachment_metadata_per_file(): void
+    {
+        $route = new Route(['POST'], 'api/v1/message', ['uses' => MessageController::class.'@store']);
+        $operation = Operation::make('post');
+
+        (new ReflectionClass(ApiStoreColumnsExtension::class))->newInstanceWithoutConstructor()->handle($operation, new RouteInfo($route, 'post'));
+
+        $attachment = $operation->toArray()['requestBody']['content']['multipart/form-data']['schema']['properties']['files']['items'];
+        $this->assertSame('binary', $attachment['properties']['file']['format']);
+        $this->assertArrayHasKey('file_type', $attachment['properties']);
+        $this->assertArrayHasKey('file_description', $attachment['properties']);
+        $this->assertContains('file', $attachment['required']);
+    }
+
     public function test_it_ignores_custom_invitation_routes(): void
     {
         $route = new Route(['POST'], 'api/v1/user/children/invitations', [
