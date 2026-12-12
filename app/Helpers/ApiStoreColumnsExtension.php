@@ -82,7 +82,16 @@ final class ApiStoreColumnsExtension extends OperationExtension
             $attachment->addProperty('file_type', (new StringType)->enum(['video', 'photo', 'audio', 'document', 'id_card', 'ad', 'qr_code'])->nullable(true));
             $attachment->addProperty('file_description', (new StringType)->nullable(true));
             $attachment->setRequired(['file']);
-            $type->addProperty('files', (new ArrayType)->setItems($attachment));
+            $type->addProperty('files', (new ArrayType)
+                ->setItems($attachment)
+                ->setDescription('En multipart/form-data : files[0][file], files[0][file_type], files[0][file_description], puis files[1][file], etc.')
+                ->example([
+                    ['file' => 'document.pdf', 'file_type' => 'document', 'file_description' => 'Document'],
+                    ['file' => 'photo.jpg', 'file_type' => 'photo', 'file_description' => 'Photo'],
+                ]));
+            unset($type->properties['file_type'], $type->properties['file_description']);
+            $requiredColumns = array_values(array_diff($requiredColumns, ['file_type', 'file_description']));
+            unset($operation->requestBodyObject->content['application/json']);
         } elseif ($documentsFileUploads && ! $type->hasProperty('files')) {
             $type->addProperty('files', (new ArrayType)
                 ->setItems((new StringType)->format('binary'))

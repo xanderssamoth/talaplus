@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\ChildInvitationController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\UserController;
+use Dedoc\Scramble\Generator;
+use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\Operation;
 use Dedoc\Scramble\Support\Generator\RequestBodyObject;
 use Dedoc\Scramble\Support\Generator\Schema;
@@ -23,15 +25,44 @@ class ApiStoreColumnsExtensionTest extends TestCase
     public function test_it_documents_message_attachment_metadata_per_file(): void
     {
         $route = new Route(['POST'], 'api/v1/message', ['uses' => MessageController::class.'@store']);
-        $operation = Operation::make('post');
+        $json = new ObjectType;
+        $json->addProperty('files', new StringType);
+        $operation = Operation::make('post')->addRequestBodyObject(
+            RequestBodyObject::make()->setContent('application/json', Schema::fromType($json))
+        );
 
         (new ReflectionClass(ApiStoreColumnsExtension::class))->newInstanceWithoutConstructor()->handle($operation, new RouteInfo($route, 'post'));
 
-        $attachment = $operation->toArray()['requestBody']['content']['multipart/form-data']['schema']['properties']['files']['items'];
+        $content = $operation->toArray()['requestBody']['content'];
+        $this->assertArrayNotHasKey('application/json', $content);
+        $properties = $content['multipart/form-data']['schema']['properties'];
+        $this->assertArrayHasKey('message_content', $properties);
+        $this->assertArrayHasKey('user_id', $properties);
+        $this->assertArrayHasKey('addressee_user_id', $properties);
+        $this->assertCount(2, $properties['files']['example']);
+        $attachment = $properties['files']['items'];
         $this->assertSame('binary', $attachment['properties']['file']['format']);
         $this->assertArrayHasKey('file_type', $attachment['properties']);
         $this->assertArrayHasKey('file_description', $attachment['properties']);
         $this->assertContains('file', $attachment['required']);
+    }
+
+    public function test_generated_openapi_documents_message_fields_and_nested_attachments(): void
+    {
+        $config = clone Scramble::getGeneratorConfig(Scramble::DEFAULT_API);
+        $config->routes(fn (Route $route): bool => $route->uri() === 'api/v1/message' && in_array('POST', $route->methods(), true));
+
+        $document = app(Generator::class)($config);
+        $content = $document['paths']['/v1/message']['post']['requestBody']['content'];
+
+        $this->assertArrayNotHasKey('application/json', $content);
+        $properties = $content['multipart/form-data']['schema']['properties'];
+        $this->assertArrayHasKey('message_content', $properties);
+        $this->assertArrayHasKey('user_id', $properties);
+        $this->assertArrayHasKey('addressee_group_id', $properties);
+        $this->assertArrayHasKey('file_type', $properties['files']['items']['properties']);
+        $this->assertArrayHasKey('file_description', $properties['files']['items']['properties']);
+        $this->assertCount(2, $properties['files']['example']);
     }
 
     public function test_it_ignores_custom_invitation_routes(): void
